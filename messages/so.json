@@ -1,0 +1,113 @@
+{
+  "meta": {
+    "title": "Hubi — Hubi in sawir AI yahay",
+    "description": "Soo geli sawir oo ogow inuu yahay mid AI sameeyay iyo in kale."
+  },
+  "nav": {
+    "check": "Hubi sawir",
+    "history": "Taariikhda",
+    "admin": "Maamul",
+    "login": "Gal",
+    "logout": "Ka bax",
+    "language": "Luqadda"
+  },
+  "home": {
+    "badge": "Bilaash · Af-Soomaali",
+    "title": "Sawirkan ma run baa, mise AI ayaa sameeyay?",
+    "subtitle": "Hubi waxay kaa caawisaa inaad ogaato in sawir uu sameeyay sirdoon macmal (AI). Waxaa loogu talagalay dadka Soomaaliyeed, saxafiyiinta iyo hubiyeyaasha xogta.",
+    "cta": "Hubi sawir",
+    "how": "Sidee buu u shaqeeyaa?",
+    "step1Title": "1. Soo geli sawirka",
+    "step1": "Dooro sawir (JPG, PNG, WEBP) ama dhig link sawir.",
+    "step2Title": "2. Hubi ayaa baaraysa",
+    "step2": "Nidaam AI ah ayaa sawirka baaraya ilbiriqsiyo gudahood.",
+    "step3Title": "3. Hel natiijada",
+    "step3": "Waxaad arkaysaa boqolleyda iyo aaladda suurtagalka ah ee sameysay.",
+    "note": "Natiijadu waa suurtagal (probability), ma aha caddeyn 100% ah. Had iyo jeer hubi ilo kale."
+  },
+  "auth": {
+    "loginTitle": "Gal akoonkaaga",
+    "registerTitle": "Samee akoon",
+    "name": "Magaca",
+    "email": "Iimayl",
+    "password": "Furaha sirta ah",
+    "passwordHint": "Ugu yaraan 8 xaraf",
+    "loginButton": "Gal",
+    "registerButton": "Samee akoon",
+    "google": "Ku gal Google",
+    "or": "ama",
+    "noAccount": "Akoon ma lihid?",
+    "haveAccount": "Akoon ma leedahay?",
+    "registerLink": "Samee akoon",
+    "loginLink": "Gal",
+    "errInvalid": "Iimaylka ama furaha sirta ah waa khalad.",
+    "errRateLimited": "Isku day badan. Fadlan sug dhowr daqiiqo.",
+    "errEmailTaken": "Iimaylkan horay ayaa loo isticmaalay.",
+    "errValidation": "Fadlan buuxi foomka si sax ah (furaha sirta ah ugu yaraan 8 xaraf).",
+    "errGeneric": "Wax qalad ah ayaa dhacay. Isku day mar kale.",
+    "errOAuth": "Google lagu ma gali karo hadda. Isku day mar kale."
+  },
+  "check": {
+    "title": "Hubi sawir",
+    "subtitle": "Soo geli hal sawir ama dhig link sawir.",
+    "tabUpload": "Soo geli sawir",
+    "tabUrl": "Link sawir",
+    "choose": "Taabo si aad u doorato sawir",
+    "formats": "JPG, PNG ama WEBP · ugu badnaan {mb} MB",
+    "urlPlaceholder": "https://...",
+    "urlPreview": "Muuji",
+    "change": "Beddel",
+    "submit": "Hubi hadda",
+    "checking": "Waa la hubinayaa…",
+    "remaining": "Hubin hartay maanta: {n} / {limit}",
+    "cachedNote": "Sawir horay loo hubiyay ma xisaabmo."
+  },
+  "result": {
+    "title": "Natiijada",
+    "aiVerdict": "{p}% waxay u badan tahay AI",
+    "realVerdict": "Waxay u badan tahay sawir dhab ah",
+    "realPercent": "{p}% dhab",
+    "uncertainVerdict": "Lama hubo",
+    "uncertainDetail": "{p}% suurtagal AI",
+    "generator": "Aaladda suurtagalka ah",
+    "disclaimer": "Natiijadani waa suurtagal (probability), ma aha caddeyn 100% ah. Isticmaal xukunkaaga oo hubi ilo kale ka hor intaadan faafin.",
+    "share": "Wadaag",
+    "copied": "Link-ga waa la koobiyeeyay!",
+    "checkAnother": "Hubi sawir kale",
+    "checkedOn": "La hubiyay",
+    "notFound": "Natiijadan lama helin."
+  },
+  "history": {
+    "title": "Taariikhdaada",
+    "empty": "Weli wax sawir ah ma aadan hubin.",
+    "start": "Hubi sawirkaaga ugu horreeya"
+  },
+  "admin": {
+    "title": "Maamulka",
+    "totalUsers": "Isticmaalayaasha",
+    "totalChecks": "Hubinta guud",
+    "checksToday": "Hubinta maanta",
+    "hiveCallsToday": "Wicitaanada Hive maanta",
+    "hiveCallsTotal": "Wicitaanada Hive guud",
+    "cacheHits": "Cache hits (guud)",
+    "cacheHitsToday": "Cache hits maanta",
+    "costToday": "Kharashka maanta",
+    "costTotal": "Kharashka guud"
+  },
+  "errors": {
+    "NO_FILE": "Fadlan dooro sawir.",
+    "BAD_FILE_TYPE": "Faylkan ma aha sawir la aqbali karo. Isticmaal JPG, PNG ama WEBP.",
+    "FILE_TOO_LARGE": "Sawirku aad buu u weyn yahay. Ugu badnaan {mb} MB.",
+    "BAD_URL": "Link-gan sax ma aha.",
+    "URL_FETCH_FAILED": "Sawirka link-ga lagama soo dejin karo. Isku day inaad sawirka soo geliso.",
+    "LIMIT_REACHED": "Waxaad gaartay xadka maanta ({limit} hubin). Isku day berri.",
+    "RATE_LIMITED": "Codsiyo badan. Fadlan sug dhowr daqiiqo.",
+    "HIVE_DOWN": "Adeegga baaritaanka hadda ma shaqeynayo. Isku day mar dambe.",
+    "UNAUTHORIZED": "Fadlan gal akoonkaaga.",
+    "SERVER_ERROR": "Wax qalad ah ayaa dhacay. Isku day mar kale.",
+    "NETWORK": "Internet-ka ayaa go'ay. Hubi xiriirkaaga oo isku day mar kale."
+  },
+  "footer": {
+    "text": "Hubi — hubi ka hor intaadan faafin."
+  }
+}

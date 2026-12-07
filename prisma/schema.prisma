@@ -1,0 +1,111 @@
+// Hubi database schema (PostgreSQL + Prisma)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Verdict {
+  AI
+  REAL
+  UNCERTAIN
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  role          Role      @default(USER)
+  createdAt     DateTime  @default(now())
+
+  accounts Account[]
+  sessions Session[]
+  checks   UserCheck[]
+}
+
+// ---- Models required by Auth.js (@auth/prisma-adapter) ----
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// ---- Hubi models ----
+
+// One row per unique image (by SHA-256). Each row = exactly one Hive call.
+model ImageCheck {
+  id          String   @id @default(cuid())
+  imageHash   String   @unique
+  filePath    String // file name inside UPLOAD_DIR, e.g. "<hash>.jpg"
+  mimeType    String
+  aiScore     Float // 0..1 probability of AI-generated
+  verdict     Verdict
+  generator   String?
+  rawResponse Json
+  createdAt   DateTime @default(now())
+
+  userChecks UserCheck[]
+
+  @@index([createdAt])
+}
+
+// One row every time a user checks an image (history + daily limits).
+model UserCheck {
+  id           String   @id @default(cuid())
+  userId       String
+  imageCheckId String
+  fromCache    Boolean  @default(false) // true = result came from DB, no Hive call, not counted in limit
+  createdAt    DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imageCheck ImageCheck @relation(fields: [imageCheckId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}

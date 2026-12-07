@@ -1,0 +1,113 @@
+{
+  "meta": {
+    "title": "Hubi — Check if an image is AI-generated",
+    "description": "Upload an image and find out whether it was made by AI."
+  },
+  "nav": {
+    "check": "Check image",
+    "history": "History",
+    "admin": "Admin",
+    "login": "Log in",
+    "logout": "Log out",
+    "language": "Language"
+  },
+  "home": {
+    "badge": "Free · Somali & English",
+    "title": "Is this image real, or made by AI?",
+    "subtitle": "Hubi helps you find out whether an image was created by artificial intelligence. Built for Somali people, journalists and fact-checkers.",
+    "cta": "Check an image",
+    "how": "How it works",
+    "step1Title": "1. Upload the image",
+    "step1": "Choose an image (JPG, PNG, WEBP) or paste an image link.",
+    "step2Title": "2. Hubi analyzes it",
+    "step2": "An AI detection system analyzes the image in seconds.",
+    "step3Title": "3. Get the result",
+    "step3": "See the percentage and the likely tool that generated it.",
+    "note": "The result is a probability, not 100% proof. Always verify with other sources."
+  },
+  "auth": {
+    "loginTitle": "Log in to your account",
+    "registerTitle": "Create an account",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters",
+    "loginButton": "Log in",
+    "registerButton": "Create account",
+    "google": "Continue with Google",
+    "or": "or",
+    "noAccount": "No account?",
+    "haveAccount": "Already have an account?",
+    "registerLink": "Sign up",
+    "loginLink": "Log in",
+    "errInvalid": "Wrong email or password.",
+    "errRateLimited": "Too many attempts. Please wait a few minutes.",
+    "errEmailTaken": "This email is already registered.",
+    "errValidation": "Please fill in the form correctly (password at least 8 characters).",
+    "errGeneric": "Something went wrong. Please try again.",
+    "errOAuth": "Google login failed. Please try again."
+  },
+  "check": {
+    "title": "Check an image",
+    "subtitle": "Upload one image or paste an image link.",
+    "tabUpload": "Upload image",
+    "tabUrl": "Image link",
+    "choose": "Tap to choose an image",
+    "formats": "JPG, PNG or WEBP · max {mb} MB",
+    "urlPlaceholder": "https://...",
+    "urlPreview": "Preview",
+    "change": "Change",
+    "submit": "Check now",
+    "checking": "Checking…",
+    "remaining": "Checks left today: {n} / {limit}",
+    "cachedNote": "Images checked before don't count."
+  },
+  "result": {
+    "title": "Result",
+    "aiVerdict": "{p}% likely AI-generated",
+    "realVerdict": "Likely a real photo",
+    "realPercent": "{p}% real",
+    "uncertainVerdict": "Uncertain",
+    "uncertainDetail": "{p}% AI probability",
+    "generator": "Likely generator",
+    "disclaimer": "This result is a probability, not 100% proof. Use your judgement and verify with other sources before sharing.",
+    "share": "Share",
+    "copied": "Link copied!",
+    "checkAnother": "Check another image",
+    "checkedOn": "Checked",
+    "notFound": "Result not found."
+  },
+  "history": {
+    "title": "Your history",
+    "empty": "You haven't checked any images yet.",
+    "start": "Check your first image"
+  },
+  "admin": {
+    "title": "Admin",
+    "totalUsers": "Users",
+    "totalChecks": "Total checks",
+    "checksToday": "Checks today",
+    "hiveCallsToday": "Hive calls today",
+    "hiveCallsTotal": "Hive calls total",
+    "cacheHits": "Cache hits (total)",
+    "cacheHitsToday": "Cache hits today",
+    "costToday": "Cost today",
+    "costTotal": "Total cost"
+  },
+  "errors": {
+    "NO_FILE": "Please choose an image.",
+    "BAD_FILE_TYPE": "This file is not a supported image. Use JPG, PNG or WEBP.",
+    "FILE_TOO_LARGE": "The image is too large. Max {mb} MB.",
+    "BAD_URL": "This link is not valid.",
+    "URL_FETCH_FAILED": "Could not download the image from this link. Try uploading it instead.",
+    "LIMIT_REACHED": "You reached today's limit ({limit} checks). Try again tomorrow.",
+    "RATE_LIMITED": "Too many requests. Please wait a few minutes.",
+    "HIVE_DOWN": "The detection service is not available right now. Please try later.",
+    "UNAUTHORIZED": "Please log in.",
+    "SERVER_ERROR": "Something went wrong. Please try again.",
+    "NETWORK": "Connection lost. Check your internet and try again."
+  },
+  "footer": {
+    "text": "Hubi — verify before you share."
+  }
+}
