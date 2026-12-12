@@ -19,7 +19,9 @@ export type ErrorCode =
   | "URL_FETCH_FAILED"
   | "LIMIT_REACHED"
   | "RATE_LIMITED"
-  | "HIVE_DOWN"
+  | "DETECTOR_DOWN"
+  | "DETECTOR_QUOTA"
+  | "IMAGE_REJECTED"
   | "UNAUTHORIZED"
   | "SERVER_ERROR";
 

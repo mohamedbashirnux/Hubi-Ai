@@ -1,9 +1,9 @@
-# Hubi — Hubi in sawir AI yahay
+# Hubi
 
-**Hubi** ("check/verify" in Somali) lets people upload an image and find out whether it is AI-generated.
-It is built for Somali people, journalists and fact-checkers. Somali is the default language, with English as the second.
+**Hubi** lets people upload an image and find out how likely it is to be AI-generated.
+It is built for journalists, fact-checkers and anyone who wants to check an image before sharing it.
 
-Stack: Next.js 16 (App Router, TypeScript, Tailwind CSS 4), PostgreSQL + Prisma, Auth.js v5, Hive AI.
+Stack: Next.js 16 (App Router, TypeScript, Tailwind CSS 4), shadcn/ui, PostgreSQL + Prisma, Auth.js v5, Sightengine (AI detection).
 
 > This README covers **local development only**. Hosting (VPS, nginx, pm2) comes later.
 
@@ -49,8 +49,9 @@ AUTH_SECRET=        # run: npx auth secret   (or any long random string)
 AUTH_URL=http://localhost:3000
 APP_URL=http://localhost:3000
 
-HIVE_API_KEY=your-hive-key
-HIVE_MODE=v3        # or "mock" to test without a key (fake scores)
+DETECTOR=sightengine   # or "mock" to test without keys (fake scores)
+SIGHTENGINE_API_USER=
+SIGHTENGINE_API_SECRET=
 
 SEED_ADMIN_EMAIL=admin@hubi.local
 SEED_ADMIN_PASSWORD=change-me-123
@@ -60,12 +61,12 @@ Every other variable has a sensible default (see `.env.example`):
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DAILY_CHECK_LIMIT` | 10 | Hive checks per user per day (cached results are free) |
+| `DAILY_CHECK_LIMIT` | 10 | New checks per user per day (saved results are free) |
 | `MAX_UPLOAD_MB` | 10 | Max image size |
 | `DAY_START_UTC_OFFSET_HOURS` | 3 | When "today" starts for limits (Somalia = UTC+3) |
 | `VERDICT_AI_THRESHOLD` / `VERDICT_REAL_THRESHOLD` | 0.7 / 0.3 | Score ≥ 0.7 → likely AI, ≤ 0.3 → likely real, between → uncertain |
 | `UPLOAD_DIR` | `uploads` | Folder for uploaded images (git-ignored) |
-| `HIVE_COST_PER_CALL` | 0.006 | Used for the admin cost estimate |
+| `DETECTOR_COST_PER_CHECK` | 0.01 | Used for the admin cost estimate |
 | `RATE_LIMIT_LOGIN` / `RATE_LIMIT_UPLOAD` / `RATE_LIMIT_WINDOW_SECONDS` | 10 / 20 / 600 | Rate limits |
 
 ### Google login (optional)
@@ -87,40 +88,29 @@ npm run dev            # http://localhost:3000
 
 Log in with the admin account to see `/admin`. `npm run db:studio` opens a database browser.
 
-## 4. Hive API on localhost
+## 4. AI detection (Sightengine)
 
-Hive's servers **cannot reach `localhost`**, so Hubi never sends Hive a URL to your machine.
-It **sends the image bytes directly** in the request, so no tunnel is needed.
+Hubi doesn't have its own AI model. It sends each new image to [Sightengine](https://sightengine.com), which returns a score from 0 to 1.
 
-`HIVE_MODE` decides the request format:
+1. Create a free account at <https://sightengine.com> and copy the **API user** and **API secret** from the dashboard.
+2. Put them in `.env` as `SIGHTENGINE_API_USER` and `SIGHTENGINE_API_SECRET`, and set `DETECTOR=sightengine`.
+3. Restart `npm run dev`.
 
-- **`v3`** (default): `POST https://api.thehive.ai/api/v3/hive/ai-generated-and-deepfake-content-detection`
-  with `Authorization: Bearer <HIVE_API_KEY>` and a JSON body `{"input":[{"media_base64":"..."}]}`.
-- **`v2`**: classic sync task API, multipart file upload (field `media`) with `Authorization: token <HIVE_API_KEY>`.
-  Set `HIVE_API_URL=https://api.thehive.ai/api/v2/task/sync`.
-- **`mock`**: no network call, deterministic fake scores. Use it to test the whole app before you have a key.
+Good to know:
 
-The response parser looks for the `ai_generated` score and generator classes (midjourney, flux, dalle, stablediffusion…) anywhere in the response, so it handles both the v2 and v3 response shapes.
+- The image file itself is uploaded, so it works on localhost without a tunnel.
+- One check uses **5 operations**. The free plan has 2,000 operations a month, at most 500 a day: about **400 checks a month, 100 a day, shared by all users**. Sightengine describes the free plan as being for testing and personal use, and paid plans for production.
+- `DETECTOR=mock` makes up scores without calling anything. Those results are labelled "Test result", and are checked again for real the next time the same image is uploaded in real mode.
+- If a check fails, the reason is printed in the terminal on a line starting with `[detector]`.
 
-**If Hive rejects the request** (you'll see `[hive] HTTP 4xx: ...` in the terminal running `npm run dev`), compare it with the request example in your Hive dashboard for your project. Then adjust `HIVE_MODE` / `HIVE_API_URL`, or the request body in `lib/hive.ts` → `detectWithHive`.
-
-**Only if your Hive project accepts URLs only:** expose your local server with a free tunnel and send Hive a public URL:
-
-```bash
-# Cloudflare Tunnel (no account needed for quick tunnels)
-cloudflared tunnel --url http://localhost:3000
-# or ngrok
-ngrok http 3000
-```
-
-The tunnel prints a public `https://...` address. Images are served at `<that-address>/api/image/<id>`.
+The integration is one file, `lib/detector.ts`.
 
 ## 5. How detection works
 
 1. The server validates the **real** file type from the file's magic bytes (JPG/PNG/WEBP only, max 10 MB). The extension is ignored.
 2. It computes the **SHA-256** hash of the image.
-3. If that hash is already in `ImageCheck`, the saved result is returned: no Hive call, no cost, and it does not count toward the daily limit.
-4. Otherwise it checks the user's daily limit, calls Hive, saves the file as `uploads/<hash>.<ext>`, and stores the result.
+3. If that hash is already in `ImageCheck`, the saved result is returned: no API call, no cost, and it does not count toward the daily limit.
+4. Otherwise it checks the user's daily limit, sends the image to the detector, saves the file as `uploads/<hash>.<ext>`, and stores the result.
 5. Every check is recorded in `UserCheck`, which drives history and limits. `fromCache` marks the free ones.
 
 Pasted image URLs are downloaded on the server. Downloads are limited by size and time, and private/internal addresses are blocked.
@@ -138,10 +128,11 @@ app/
   api/check/             POST upload/URL → detection
   api/image/[id]/        serves uploaded images
   api/auth/[...nextauth] Auth.js
-  actions.ts             login/register/logout/language server actions
+  actions.ts             login/register/logout server actions
 auth.ts                  Auth.js config (credentials + Google)
-lib/                     config, prisma, hive client, detection flow, rate limit, i18n
-messages/so.json, en.json  all UI text
+components/              page components
+components/ui/           shadcn/ui components (add more with: npx shadcn@latest add <name>)
+lib/                     config, prisma, detector (Sightengine), detection flow, rate limit, error messages
 prisma/schema.prisma, seed.ts
 ```
 

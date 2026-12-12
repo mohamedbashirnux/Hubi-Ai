@@ -1,15 +1,19 @@
 import Link from "next/link";
-import { getT } from "@/lib/i18n-server";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 
-export default async function NotFound() {
-  const { t } = await getT();
+export default function NotFound() {
   return (
-    <div className="card mx-auto max-w-sm text-center">
-      <p className="text-4xl">🔍</p>
-      <p className="mt-2 font-semibold">{t.result.notFound}</p>
-      <Link href="/check" className="btn-primary mt-4">
-        {t.result.checkAnother}
-      </Link>
-    </div>
+    <Empty className="py-20">
+      <EmptyHeader>
+        <EmptyTitle>Page not found</EmptyTitle>
+        <EmptyDescription>The link may be wrong, or the result no longer exists.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant="outline" asChild>
+          <Link href="/">Go to the home page</Link>
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }

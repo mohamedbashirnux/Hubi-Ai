@@ -1,17 +1,18 @@
+import type { Metadata } from "next";
 import { requireUser } from "@/lib/session";
 import { config } from "@/lib/config";
 import { countBillableChecksToday } from "@/lib/check";
-import { getT } from "@/lib/i18n-server";
 import { CheckForm } from "@/components/CheckForm";
+
+export const metadata: Metadata = { title: "Check an image" };
 
 export default async function CheckPage() {
   const user = await requireUser("/check");
-  const [{ t }, used] = await Promise.all([getT(), countBillableChecksToday(user.id)]);
+  const used = await countBillableChecksToday(user.id);
 
   return (
-    <div className="mx-auto max-w-lg">
-      <h1 className="text-2xl font-bold">{t.check.title}</h1>
-      <p className="mt-1 text-slate-600">{t.check.subtitle}</p>
+    <div className="mx-auto max-w-xl">
+      <h1 className="mb-6 text-2xl font-semibold tracking-tight">Check an image</h1>
       <CheckForm
         maxMb={config.maxUploadBytes / 1024 / 1024}
         limit={config.dailyCheckLimit}

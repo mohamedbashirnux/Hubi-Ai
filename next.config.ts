@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
   },
-  // Cache Components is off: almost every page in Hubi is per-user (session, language cookie),
+  // Cache Components is off: almost every page in Hubi is per-user (session cookie),
   // so the classic dynamic rendering model is simpler and fits better.
   cacheComponents: false,
   images: {

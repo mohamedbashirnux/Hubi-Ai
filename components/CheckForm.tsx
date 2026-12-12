@@ -2,13 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "@/lib/format";
-import { useI18n } from "./I18nProvider";
+import { UploadIcon } from "lucide-react";
+import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
 
 export function CheckForm({ maxMb, limit, remaining }: { maxMb: number; limit: number; remaining: number }) {
-  const { t } = useI18n();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -18,6 +24,7 @@ export function CheckForm({ maxMb, limit, remaining }: { maxMb: number; limit: n
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
   // Free the object URL when the preview changes.
   useEffect(() => {
@@ -26,17 +33,16 @@ export function CheckForm({ maxMb, limit, remaining }: { maxMb: number; limit: n
     };
   }, [preview]);
 
-  function errorText(code: string) {
-    const msg = (t.errors as Record<string, string>)[code] ?? t.errors.SERVER_ERROR;
-    return format(msg, { mb: maxMb, limit });
+  function fail(code: Parameters<typeof errorMessage>[0]) {
+    setError(errorMessage(code, { maxMb, limit }));
   }
 
   function onFile(f: File | undefined) {
     setError(null);
     if (!f) return;
     // Quick checks in the browser for fast feedback; the server checks the real file type again.
-    if (!ACCEPT.includes(f.type)) return setError(errorText("BAD_FILE_TYPE"));
-    if (f.size > maxMb * 1024 * 1024) return setError(errorText("FILE_TOO_LARGE"));
+    if (!ACCEPT.includes(f.type)) return fail("BAD_FILE_TYPE");
+    if (f.size > maxMb * 1024 * 1024) return fail("FILE_TOO_LARGE");
     setFile(f);
     setPreview(URL.createObjectURL(f));
   }
@@ -48,7 +54,7 @@ export function CheckForm({ maxMb, limit, remaining }: { maxMb: number; limit: n
       if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error();
       setPreview(u.toString());
     } catch {
-      setError(errorText("BAD_URL"));
+      fail("BAD_URL");
     }
   }
 
@@ -59,14 +65,15 @@ export function CheckForm({ maxMb, limit, remaining }: { maxMb: number; limit: n
     if (inputRef.current) inputRef.current.value = "";
   }
 
-  async function submit() {
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
     setError(null);
     const body = new FormData();
     if (tab === "upload") {
-      if (!file) return setError(errorText("NO_FILE"));
+      if (!file) return fail("NO_FILE");
       body.append("file", file);
     } else {
-      if (!url.trim()) return setError(errorText("BAD_URL"));
+      if (!url.trim()) return fail("BAD_URL");
       body.append("url", url.trim());
     }
 
@@ -74,113 +81,133 @@ export function CheckForm({ maxMb, limit, remaining }: { maxMb: number; limit: n
     try {
       const res = await fetch("/api/check", { method: "POST", body });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.id) {
-        if (res.status === 401) return router.push("/login?next=/check");
-        setError(errorText(data.error ?? "SERVER_ERROR"));
-        setLoading(false);
-        return;
-      }
-      router.push(`/r/${data.id}`);
+      if (res.ok && data.id) return router.push(`/r/${data.id}`);
+      if (res.status === 401) return router.push("/login?next=/check");
+      fail(data.error ?? "SERVER_ERROR");
     } catch {
-      setError(errorText("NETWORK"));
-      setLoading(false);
+      fail("NETWORK");
     }
+    setLoading(false);
   }
 
   const ready = tab === "upload" ? !!file : !!url.trim();
 
   return (
-    <div className="mt-6 space-y-4">
-      <div className="grid grid-cols-2 rounded-xl bg-slate-200 p-1 text-sm font-semibold">
-        {(["upload", "url"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => {
-              setTab(k);
-              reset();
-            }}
-            className={`rounded-lg py-2 ${tab === k ? "bg-white shadow-sm" : "text-slate-600"}`}
-          >
-            {k === "upload" ? t.check.tabUpload : t.check.tabUrl}
-          </button>
-        ))}
-      </div>
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          setTab(v as "upload" | "url");
+          reset();
+        }}
+        className="gap-4"
+      >
+        <TabsList>
+          <TabsTrigger value="upload" disabled={loading} className="px-3">
+            Upload
+          </TabsTrigger>
+          <TabsTrigger value="url" disabled={loading} className="px-3">
+            Link
+          </TabsTrigger>
+        </TabsList>
 
-      {tab === "upload" ? (
-        <label
-          className={`relative flex min-h-56 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed bg-white text-center ${
-            preview ? "border-transparent" : "border-slate-300 hover:border-brand-500"
-          }`}
-        >
-          {preview ? (
-            // eslint-disable-next-line @next/next/no-img-element -- local blob preview
-            <img src={preview} alt="" className="max-h-96 w-full object-contain" />
-          ) : (
-            <div className="p-6">
-              <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-brand-50 text-2xl">📷</div>
-              <p className="font-semibold">{t.check.choose}</p>
-              <p className="mt-1 text-sm text-slate-500">{format(t.check.formats, { mb: maxMb })}</p>
-            </div>
-          )}
-          <input
-            ref={inputRef}
-            type="file"
-            accept={ACCEPT.join(",")}
-            className="sr-only"
-            onChange={(e) => onFile(e.target.files?.[0])}
-          />
-        </label>
-      ) : (
-        <div className="space-y-3">
-          <div className="flex gap-2">
+        <TabsContent value="upload">
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              if (!loading) onFile(e.dataTransfer.files[0]);
+            }}
+            className={cn(
+              "flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-lg border text-center transition-colors has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+              preview ? "bg-muted/50 p-2" : "border-dashed border-muted-foreground/50 p-6 hover:bg-muted/50",
+              dragging && "border-ring bg-muted",
+            )}
+          >
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element -- local blob preview
+              <img src={preview} alt="Selected image" className="max-h-96 max-w-full rounded-md object-contain" />
+            ) : (
+              <>
+                <UploadIcon className="mb-3 size-5 text-muted-foreground" />
+                <span className="font-medium">Choose an image or drop it here</span>
+                <span className="mt-1 text-muted-foreground">JPG, PNG or WEBP, up to {maxMb} MB</span>
+              </>
+            )}
             <input
-              type="url"
-              inputMode="url"
-              value={url}
-              onChange={(e) => {
-                setUrl(e.target.value);
-                setPreview(null);
-              }}
-              placeholder={t.check.urlPlaceholder}
-              className="input"
+              ref={inputRef}
+              type="file"
+              accept={ACCEPT.join(",")}
+              className="sr-only"
+              disabled={loading}
+              onChange={(e) => onFile(e.target.files?.[0])}
             />
-            <button type="button" onClick={showUrlPreview} className="btn-secondary shrink-0 px-4">
-              {t.check.urlPreview}
-            </button>
-          </div>
+          </label>
+        </TabsContent>
+
+        <TabsContent value="url" className="flex flex-col gap-4">
+          <Field>
+            <FieldLabel htmlFor="image-url">Image link</FieldLabel>
+            <div className="flex gap-2">
+              <Input
+                id="image-url"
+                type="url"
+                value={url}
+                disabled={loading}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  setPreview(null);
+                }}
+                placeholder="https://example.com/photo.jpg"
+              />
+              <Button type="button" variant="outline" size="lg" onClick={showUrlPreview} disabled={loading}>
+                Preview
+              </Button>
+            </div>
+          </Field>
           {preview && (
-            <div className="overflow-hidden rounded-2xl bg-white">
+            <div className="flex justify-center rounded-lg border bg-muted/50 p-2">
               {/* eslint-disable-next-line @next/next/no-img-element -- remote preview shown directly by the browser */}
-              <img src={preview} alt="" className="max-h-96 w-full object-contain" referrerPolicy="no-referrer" />
+              <img
+                src={preview}
+                alt="Image from the link"
+                className="max-h-96 max-w-full rounded-md object-contain"
+                referrerPolicy="no-referrer"
+                onError={() => {
+                  setPreview(null);
+                  setError("Couldn't show a preview for that link. Make sure it points straight to an image.");
+                }}
+              />
             </div>
           )}
-        </div>
-      )}
+        </TabsContent>
+      </Tabs>
 
       {error && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" size="lg" disabled={!ready || loading}>
+          {loading && <Spinner />}
+          {loading ? "Checking" : "Check image"}
+        </Button>
         {tab === "upload" && file && (
-          <button type="button" onClick={reset} disabled={loading} className="btn-secondary">
-            {t.check.change}
-          </button>
+          <Button type="button" variant="ghost" size="lg" onClick={reset} disabled={loading}>
+            Remove
+          </Button>
         )}
-        <button type="button" onClick={submit} disabled={!ready || loading} className="btn-primary flex-1 py-4 text-lg">
-          {loading && <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />}
-          {loading ? t.check.checking : t.check.submit}
-        </button>
+        <p className="ml-auto text-sm text-muted-foreground tabular-nums">
+          {remaining} of {limit} checks left today
+        </p>
       </div>
-
-      <p className="text-center text-sm text-slate-500">
-        {format(t.check.remaining, { n: remaining, limit })}
-        <br />
-        <span className="text-xs">{t.check.cachedNote}</span>
-      </p>
-    </div>
+    </form>
   );
 }

@@ -20,15 +20,14 @@ export const config = {
   verdictAiThreshold: num("VERDICT_AI_THRESHOLD", 0.7),
   verdictRealThreshold: num("VERDICT_REAL_THRESHOLD", 0.3),
 
-  hive: {
-    apiKey: process.env.HIVE_API_KEY || "",
-    // "v3" (JSON + base64), "v2" (multipart upload) or "mock" (no API call, for local testing)
-    mode: (process.env.HIVE_MODE || "v3") as "v3" | "v2" | "mock",
-    url:
-      process.env.HIVE_API_URL ||
-      "https://api.thehive.ai/api/v3/hive/ai-generated-and-deepfake-content-detection",
-    timeoutMs: num("HIVE_TIMEOUT_MS", 30000),
-    costPerCall: num("HIVE_COST_PER_CALL", 0.006),
+  detector: {
+    // "sightengine" = real checks, "mock" = made-up scores without any API call (for local testing)
+    provider: process.env.DETECTOR === "mock" ? "mock" : "sightengine",
+    apiUser: process.env.SIGHTENGINE_API_USER || "",
+    apiSecret: process.env.SIGHTENGINE_API_SECRET || "",
+    timeoutMs: num("DETECTOR_TIMEOUT_MS", 30000),
+    // One check is 5 Sightengine operations at $0.002 each. Free while inside the free plan.
+    costPerCheck: num("DETECTOR_COST_PER_CHECK", 0.01),
   },
 
   rateLimit: {

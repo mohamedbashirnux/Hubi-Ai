@@ -1,6 +1,5 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { AuthError } from "next-auth";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -8,9 +7,15 @@ import { signIn, signOut } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { config } from "@/lib/config";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
-import { isLocale, LOCALE_COOKIE } from "@/lib/i18n";
 
-export type AuthFormState = { error?: "errInvalid" | "errRateLimited" | "errEmailTaken" | "errValidation" | "errGeneric" };
+/** `name` and `email` are sent back so the form keeps them after an error. */
+export type AuthFormState = { error?: string; name?: string; email?: string };
+
+const RATE_LIMITED = "Too many attempts. Wait a few minutes and try again.";
+
+function text(v: FormDataEntryValue | null): string {
+  return typeof v === "string" ? v : "";
+}
 
 /** Only allow redirects to paths on this site. */
 function safeNext(v: FormDataEntryValue | null): string {
@@ -18,19 +23,11 @@ function safeNext(v: FormDataEntryValue | null): string {
   return s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\") ? s : "/check";
 }
 
-export async function setLocale(locale: string) {
-  if (!isLocale(locale)) return;
-  (await cookies()).set(LOCALE_COOKIE, locale, {
-    path: "/",
-    maxAge: 365 * 24 * 3600,
-    sameSite: "lax",
-  });
-}
-
 export async function loginAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const email = text(formData.get("email"));
   try {
     await signIn("credentials", {
-      email: formData.get("email"),
+      email,
       password: formData.get("password"),
       redirectTo: safeNext(formData.get("next")),
     });
@@ -38,7 +35,7 @@ export async function loginAction(_prev: AuthFormState, formData: FormData): Pro
   } catch (e) {
     if (e instanceof AuthError) {
       const code = (e as AuthError & { code?: string }).code;
-      return { error: code === "rate_limited" ? "errRateLimited" : "errInvalid" };
+      return { email, error: code === "rate_limited" ? RATE_LIMITED : "Wrong email or password." };
     }
     throw e; // successful login throws a redirect, let Next handle it
   }
@@ -51,20 +48,23 @@ const registerSchema = z.object({
 });
 
 export async function registerAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const entered = { name: text(formData.get("name")), email: text(formData.get("email")) };
+
   const ip = await clientIp();
   const rl = rateLimit(`register:ip:${ip}`, config.rateLimit.loginPerWindow, config.rateLimit.windowMs);
-  if (!rl.ok) return { error: "errRateLimited" };
+  if (!rl.ok) return { ...entered, error: RATE_LIMITED };
 
   const parsed = registerSchema.safeParse({
-    name: formData.get("name"),
-    email: formData.get("email"),
+    ...entered,
     password: formData.get("password"),
   });
-  if (!parsed.success) return { error: "errValidation" };
+  if (!parsed.success) {
+    return { ...entered, error: "Enter your name, a valid email, and a password of at least 8 characters." };
+  }
   const { name, email, password } = parsed.data;
 
   const exists = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (exists) return { error: "errEmailTaken" };
+  if (exists) return { ...entered, error: "An account with this email already exists." };
 
   await prisma.user.create({
     data: { name, email, passwordHash: await bcrypt.hash(password, 12) },
@@ -74,7 +74,7 @@ export async function registerAction(_prev: AuthFormState, formData: FormData): 
     await signIn("credentials", { email, password, redirectTo: safeNext(formData.get("next")) });
     return {};
   } catch (e) {
-    if (e instanceof AuthError) return { error: "errGeneric" };
+    if (e instanceof AuthError) return { ...entered, error: "Your account was created, but login failed. Try logging in." };
     throw e;
   }
 }

@@ -1,13 +1,18 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-import { getT } from "@/lib/i18n-server";
-import { verdictColors, verdictInfo } from "@/components/VerdictBadge";
+import { aiPercent, formatDate, verdictLabel, verdictText } from "@/lib/verdict";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+export const metadata: Metadata = { title: "History" };
 
 export default async function HistoryPage() {
   const user = await requireUser("/history");
-  const { t, locale } = await getT();
 
   // Ownership: only this user's checks.
   const items = await prisma.userCheck.findMany({
@@ -23,46 +28,60 @@ export default async function HistoryPage() {
 
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold">{t.history.title}</h1>
+      <h1 className="mb-6 text-2xl font-semibold tracking-tight">History</h1>
 
       {items.length === 0 ? (
-        <div className="card text-center">
-          <p className="text-slate-600">{t.history.empty}</p>
-          <Link href="/check" className="btn-primary mt-4">
-            {t.history.start}
-          </Link>
-        </div>
+        <Empty className="border py-16">
+          <EmptyHeader>
+            <EmptyTitle>No checks yet</EmptyTitle>
+            <EmptyDescription>Images you check will show up here.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button asChild>
+              <Link href="/check">Check an image</Link>
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
-        <ul className="space-y-2">
-          {items.map((item) => {
-            const v = verdictInfo(item.imageCheck.verdict, item.imageCheck.aiScore, t);
-            return (
-              <li key={item.id}>
-                <Link
-                  href={`/r/${item.imageCheck.id}`}
-                  className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 hover:border-brand-500"
-                >
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-20">Image</TableHead>
+              <TableHead>Result</TableHead>
+              <TableHead className="text-right">AI chance</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">Date</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map(({ id, createdAt, imageCheck }) => (
+              // The link in "Result" covers the whole row.
+              <TableRow key={id} className="relative">
+                <TableCell>
                   <Image
-                    src={`/api/image/${item.imageCheck.id}`}
+                    src={`/api/image/${imageCheck.id}`}
                     alt=""
-                    width={64}
-                    height={64}
-                    className="h-16 w-16 shrink-0 rounded-lg bg-slate-100 object-cover"
+                    width={56}
+                    height={56}
+                    className="size-14 rounded-md border bg-muted object-cover"
                   />
-                  <div className="min-w-0 flex-1">
-                    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${verdictColors[v.color].pill}`}>
-                      {v.icon} {v.label}
-                    </span>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {item.createdAt.toLocaleString(locale === "so" ? "so-SO" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}
-                    </p>
-                  </div>
-                  <span aria-hidden className="pr-2 text-slate-400">›</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                </TableCell>
+                <TableCell>
+                  <Link
+                    href={`/r/${imageCheck.id}`}
+                    className={cn("font-medium after:absolute after:inset-0", verdictText[imageCheck.verdict])}
+                  >
+                    {verdictLabel[imageCheck.verdict]}
+                  </Link>
+                  <div className="mt-0.5 text-xs text-muted-foreground sm:hidden">{formatDate(createdAt)}</div>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{aiPercent(imageCheck.aiScore)}%</TableCell>
+                <TableCell className="hidden text-right text-muted-foreground sm:table-cell">
+                  {formatDate(createdAt)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
     </div>
   );

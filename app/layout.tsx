@@ -1,38 +1,35 @@
 import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
 import "./globals.css";
-import { getT } from "@/lib/i18n-server";
 import { getUser } from "@/lib/session";
-import { I18nProvider } from "@/components/I18nProvider";
 import { Navbar } from "@/components/Navbar";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getT();
-  return {
-    title: t.meta.title,
-    description: t.meta.description,
-    metadataBase: process.env.APP_URL ? new URL(process.env.APP_URL) : undefined,
-  };
-}
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+
+export const metadata: Metadata = {
+  title: { default: "Hubi: check if an image is AI-generated", template: "%s | Hubi" },
+  description: "Upload an image and find out how likely it is that AI made it.",
+  metadataBase: process.env.APP_URL ? new URL(process.env.APP_URL) : undefined,
+};
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#4189dd",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const [{ locale, t }, user] = await Promise.all([getT(), getUser()]);
+  const user = await getUser();
 
   return (
-    <html lang={locale} className="h-full antialiased">
-      <body className="flex min-h-full flex-col font-sans">
-        <I18nProvider locale={locale} t={t}>
-          <Navbar user={user ? { name: user.name ?? user.email ?? "", role: user.role } : null} />
-          <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:py-10">{children}</main>
-          <footer className="border-t border-slate-200 py-6 text-center text-sm text-slate-500">
-            {t.footer.text}
-          </footer>
-        </I18nProvider>
+    <html lang="en" className={`${geist.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <Navbar user={user ? { name: user.name ?? null, email: user.email ?? "", role: user.role } : null} />
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:py-12">{children}</main>
+        <footer className="border-t">
+          <p className="mx-auto max-w-5xl px-4 py-6 text-sm text-muted-foreground">
+            Results are estimates, not proof.
+          </p>
+        </footer>
       </body>
     </html>
   );
