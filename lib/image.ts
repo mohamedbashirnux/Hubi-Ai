@@ -1,5 +1,7 @@
 import "server-only";
-import dns from "node:dns/promises";
+import dns from "node:dns";
+import http from "node:http";
+import https from "node:https";
 import net from "node:net";
 import { config } from "./config";
 
@@ -56,83 +58,102 @@ export function validateImage(buf: Buffer): ImageType {
 
 // ---------- Safe download of a user-supplied image URL (SSRF protection) ----------
 
-function isPrivateIp(ip: string): boolean {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split(".").map(Number);
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      a >= 224
-    );
-  }
-  const v6 = ip.toLowerCase();
-  if (v6.startsWith("::ffff:")) return isPrivateIp(v6.slice(7));
-  return v6 === "::" || v6 === "::1" || v6.startsWith("fc") || v6.startsWith("fd") || v6.startsWith("fe80");
+// Addresses that are not on the public internet. Links must never reach other services on the server.
+const blocked = new net.BlockList();
+for (const [subnet, prefix] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["224.0.0.0", 3],
+] as const) {
+  blocked.addSubnet(subnet, prefix, "ipv4"); // also matches IPv4-mapped IPv6, e.g. ::ffff:7f00:1
 }
 
-async function assertPublicUrl(raw: string): Promise<URL> {
+const publicV6 = new net.BlockList();
+publicV6.addSubnet("2000::", 3, "ipv6");
+// Ranges inside 2000::/3 that can carry an IPv4 address (Teredo, 6to4).
+blocked.addSubnet("2001::", 32, "ipv6");
+blocked.addSubnet("2002::", 16, "ipv6");
+
+function isPublicIp(ip: string): boolean {
+  if (net.isIPv4(ip)) return !blocked.check(ip, "ipv4");
+  return net.isIPv6(ip) && publicV6.check(ip, "ipv6") && !blocked.check(ip, "ipv6");
+}
+
+function parsePublicUrl(raw: string, base?: URL): URL {
   let url: URL;
   try {
-    url = new URL(raw);
+    url = new URL(raw, base);
   } catch {
     throw new CheckError("BAD_URL");
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new CheckError("BAD_URL");
   if (url.username || url.password) throw new CheckError("BAD_URL");
 
+  // Host names are checked in publicLookup, but a plain IP address never gets there.
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  const addrs = net.isIP(host) ? [host] : (await dns.lookup(host, { all: true }).catch(() => [])).map((a) => a.address);
-  if (addrs.length === 0 || addrs.some(isPrivateIp)) throw new CheckError("BAD_URL");
+  if (net.isIP(host) && !isPublicIp(host)) throw new CheckError("BAD_URL");
   return url;
+}
+
+/** DNS lookup used by the connection itself, so the address we check is the address we connect to. */
+const publicLookup: net.LookupFunction = (hostname, options, callback) => {
+  dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (err) return callback(err, "");
+    if (addresses.length === 0 || !addresses.every((a) => isPublicIp(a.address))) {
+      return callback(new CheckError("BAD_URL"), "");
+    }
+    if (options.all) return callback(null, addresses);
+    callback(null, addresses[0].address, addresses[0].family);
+  });
+};
+
+function get(url: URL, signal: AbortSignal): Promise<http.IncomingMessage> {
+  return new Promise((resolve, reject) => {
+    (url.protocol === "https:" ? https : http)
+      .get(url, { lookup: publicLookup, signal, headers: { "User-Agent": "HubiBot/1.0", Accept: "image/*" } }, resolve)
+      .on("error", reject);
+  });
 }
 
 /** Download an image from a public URL with size limit, timeout and redirect checks. */
 export async function downloadImage(raw: string): Promise<Buffer> {
-  let url = await assertPublicUrl(raw.trim());
+  let url = parsePublicUrl(raw.trim());
+  const signal = AbortSignal.timeout(20000);
 
-  for (let redirects = 0; redirects <= 3; redirects++) {
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(15000),
-        headers: { "User-Agent": "HubiBot/1.0", Accept: "image/*" },
-      });
-    } catch {
-      throw new CheckError("URL_FETCH_FAILED");
-    }
+  try {
+    for (let redirects = 0; redirects <= 3; redirects++) {
+      const res = await get(url, signal);
+      const status = res.statusCode ?? 0;
 
-    if (res.status >= 300 && res.status < 400) {
-      const loc = res.headers.get("location");
-      if (!loc) throw new CheckError("URL_FETCH_FAILED");
-      url = await assertPublicUrl(new URL(loc, url).toString());
-      continue;
-    }
-    if (!res.ok || !res.body) throw new CheckError("URL_FETCH_FAILED");
-
-    const declared = Number(res.headers.get("content-length") || 0);
-    if (declared > config.maxUploadBytes) throw new CheckError("FILE_TOO_LARGE", 413);
-
-    // Stream and stop as soon as we pass the size limit.
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    const reader = res.body.getReader();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > config.maxUploadBytes) {
-        await reader.cancel();
-        throw new CheckError("FILE_TOO_LARGE", 413);
+      if (status >= 300 && status < 400 && res.headers.location) {
+        res.destroy();
+        url = parsePublicUrl(res.headers.location, url);
+        continue;
       }
-      chunks.push(value);
+      if (status !== 200) {
+        res.destroy();
+        break;
+      }
+
+      // Stream and stop as soon as we pass the size limit.
+      const chunks: Buffer[] = [];
+      let total = 0;
+      for await (const chunk of res as AsyncIterable<Buffer>) {
+        total += chunk.length;
+        if (total > config.maxUploadBytes) throw new CheckError("FILE_TOO_LARGE", 413);
+        chunks.push(chunk);
+      }
+      return Buffer.concat(chunks);
     }
-    return Buffer.concat(chunks);
+  } catch (e) {
+    if (e instanceof CheckError) throw e;
   }
   throw new CheckError("URL_FETCH_FAILED");
 }
